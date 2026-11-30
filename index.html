@@ -44,7 +44,8 @@ body.nomap .layout{grid-template-columns:0 0 minmax(0,1fr)}body.nomap #mapwrap,b
 .fujis{fill:#fff;opacity:.95}
 .dots.pink i.on{background:#d36a8f}.igs{font-size:13px;color:#a0466a;margin:0}.sec.igsec{background:light-dark(#fbf1f5,#2a1d24)}
 .agrp{border:1px solid var(--line);border-radius:16px;background:var(--bg2);margin-bottom:12px}.agrp>summary{list-style:none;display:flex;gap:10px;align-items:center;padding:12px 16px;cursor:pointer;min-height:50px}.agrp>summary::-webkit-details-marker{display:none}.agrp>summary b{font-size:18px}.agrp>summary small{color:var(--muted);flex:1}.agrp>summary .ic{color:var(--muted);transition:transform .15s}.agrp[open]>summary .ic{transform:rotate(180deg)}.agrp .grid{padding:0 12px 12px}
-.count{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.lnk{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px;font-size:13.5px}
+.count{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.crit{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cc{font-size:12px;background:var(--tonal);border-radius:999px;padding:2px 9px;color:var(--ink);white-space:nowrap}.cc b,.pmain .cc b,.vrowp .cc b{font-weight:700;display:inline}.cc.must{background:var(--accent2);color:var(--accent);font-weight:700;white-space:normal}.note .crit{margin-top:6px}
+.lnk{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px;font-size:13.5px}
 .rhit{fill:none;stroke:transparent;stroke-width:16;vector-effect:non-scaling-stroke;cursor:pointer;pointer-events:stroke}.rl{pointer-events:none}
 .rr{fill:var(--accent);stroke:var(--accent);stroke-opacity:.5;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}.rlab{fill:var(--accent);font-weight:700;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}
 .mk .tt{font-size:10px;font-weight:700;fill:var(--accent);stroke:var(--bg);stroke-width:3px;paint-order:stroke}
@@ -1258,7 +1259,7 @@ function renderPlans() {
    <li><b>Vote</b> 👍/👎 on plans and ❤/👍/✕ on places. ${G.db ? 'Everyone with the link sees all plans (with author) and votes live.' : 'In this offline copy votes are saved on this device only – the online link shares them with the group.'}</li>
    <li><b>Passes</b> tells you if a rail pass is worth it for the selected plan.</li></ol></details>
   <section class="card cur"><div class="curhd"><div><span class="eyebrow">Selected plan</span><h2>${esc(p.name)}</h2><small>by ${esc(authorOf(cur, p))}${p.meta && p.meta.t ? ' · ' + ago(p.meta.t) : ''}${!isMine(cur) ? ' · locked – edits create your own copy' : ''}</small></div>${planVoteUI(cur)}</div>
-   ${p.meta && p.meta.note ? `<p class="note">${esc(p.meta.note)}</p>` : ''}
+   ${p.meta && p.meta.criteria ? `<div class="note"><b>Generated with</b>${critChips(p)}</div>` : p.meta && p.meta.note ? `<p class="note">${esc(p.meta.note)}</p>` : ''}
    <div class="route">${p.stays.map(([b, n]) => `<span class="rs"><b>${esc(short(b))}</b> ${n} ${n > 1 ? 'nights' : 'night'}</span>`).join('<span class="ra">→</span>')}</div>
    <div class="stats"><div><span>Single tickets</span>${money(ticket * PAX)}</div><div><span>${act.length ? 'With ' + esc(act.map(passShort).join(' + ')) : 'Best price'}</span>${money(best * PAX)}</div><div><span>Travel time</span><b>${Math.round(R.travel / 60)} h</b></div><div><span>Places</span><b>${R.visited.length}</b></div><div><span>Match</span><b>${pct(matchOf(R))}%</b></div></div>
    <div class="btnrow"><button class="btn" data-go="days">Open day by day</button><button class="btn tonal" id="bDup">Duplicate</button>${isMine(cur) ? '<button class="btn tonal" id="bRen">Rename</button><button class="btn tonal danger" id="bDel">Delete</button>' : ''}<button class="btn tonal" id="bShare">Copy for WhatsApp</button>${DL.ok ? '<button class="btn tonal" id="bDL">Download offline copy</button>' : ''}</div><div id="curBox"></div></section>`;
@@ -1271,7 +1272,7 @@ function renderPlans() {
   h += `<section class="card"><div class="lhd"><h2>All plans <small>${rows.length}</small></h2><div class="seg">${[['all', 'All'], ['mine', 'Mine'], ['others', 'Others']].map(([v, n]) => `<button class="${PL.who === v ? 'on' : ''}" data-who="${v}">${n}</button>`).join('')}</div>
    ${Object.values(mine).some(p => p.meta && p.meta.criteria) ? '<button class="btn tonal sm" id="delGen">Delete my generated plans</button>' : ''}<label class="sortl">Sort <select id="plSort">${[['votes', 'Most votes'], ['cost', 'Cheapest'], ['match', 'Best match'], ['new', 'Newest']].map(([v, n]) => `<option value="${v}" ${PL.sort === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
    <div class="plist">${rows.map(r => `<article class="prow ${r.k === cur ? 'on' : ''}" data-open="${esc(r.k)}" tabindex="0"><div class="pmain"><b>${esc(r.pl.name)}</b><small>${esc(r.by)}${r.t ? ' · ' + ago(r.t) : ''}${r.warn ? ' · <span class="bad">needs fixing</span>' : ''}</small>
-     <div class="proute">${r.pl.stays.map(s => esc(short(s[0]))).join(' → ')}</div></div>
+     <div class="proute">${r.pl.stays.map(s => esc(short(s[0]))).join(' → ')}</div>${critChips(r.pl)}</div>
      <div class="pnum"><span class="${r.cost === minC ? 'best' : ''}"><b>${E(r.cost * PAX)}</b><small>transport</small></span><span><b>${Math.round(r.travel / 60)} h</b><small>travel</small></span><span class="${r.m === maxM ? 'best' : ''}"><b>${pct(r.m)}%</b><small>match</small></span><span><b>${r.n}</b><small>places</small></span></div>${planVoteUI(r.k)}</article>`).join('')}</div></section>`;
   $('#p-plans').innerHTML = h;
   $('.how').addEventListener('toggle', () => store.set('seenHow', true));
@@ -1287,6 +1288,16 @@ function renderPlans() {
   bindGen(); bindVotes($('#p-plans'));
 }
 // ---- generator ----
+function critChips(p) {
+  const c = p.meta && p.meta.criteria; if (!c) return '';
+  const rt = (TEMPLATES.find(t => t.id === c.route) || {n: c.route === 'cur' ? 'Same cities as another plan' : ''}).n.split(':')[0];
+  const ch = [['Culture', c.c], ['Nature', c.n], ['Food & fun', c.f], ['📷 Instagram', c.i]].filter(x => x[1] != null).map(([n, v]) => `<span class="cc">${n} <b>${v}</b>/5</span>`);
+  ch.push(`<span class="cc">${esc({relaxed: 'Relaxed', normal: 'Normal', packed: 'Packed'}[c.pace] || c.pace)} pace</span>`, `<span class="cc">${esc({balanced: 'Balanced', cheap: 'Cheapest', fast: 'Fastest'}[c.pref] || c.pref)} transport</span>`);
+  if (rt) ch.push(`<span class="cc">Route: ${esc(rt)}</span>`); if (c.feb) ch.push('<span class="cc">Best in Feb</span>');
+  if (c.must && c.must.length) ch.push(`<span class="cc must">Must: ${esc(c.must.filter(id => D[id]).map(short).join(', '))}</span>`);
+  if (c.avoid && c.avoid.length) ch.push(`<span class="cc">Avoid: ${esc(c.avoid.filter(id => D[id]).map(short).join(', '))}</span>`);
+  return `<div class="crit">${ch.join('')}</div>`;
+}
 function genCount() { return GEN.route === 'all' ? 5 * GEN.n : GEN.n; }
 function mustList() { return [...new Set([...fav].concat(GEN.useGroup ? groupMust() : []))].filter(id => D[id] && !D[id].air); }
 function genCard() {
@@ -1353,7 +1364,7 @@ function bindGen() {
         Object.values(np.days).flat().forEach(i => { seen[i] = (seen[i] || 0) + 1; }); (np.missed || []).forEach(m => missed.add(m)); delete np.missed;
         const routeName = t.n.split(':')[0].replace('Cities of ', '').replace(/ – .*$/, '');
         np.name = (routeName + (must.length ? ' + ' + must.slice(0, 2).map(short).join(', ') + (must.length > 2 ? ' +' + (must.length - 2) : '') : '') + (GEN.n > 1 ? ' · v' + (v + 1) : '')).slice(0, 48);
-        np.meta = {by: ME(), t: Date.now() + made.length, criteria: {...W, pace: GEN.pace, pref: GEN.pref, route: t.id}, note: `Generated: ${GEN.pace} pace, ${GEN.pref} transport, culture ${W.c}/5, nature ${W.n}/5, food & fun ${W.f}/5, Instagram ${W.i}/5.${must.length ? ' Must-include: ' + must.map(short).join(', ') + '.' : ''}`};
+        np.meta = {by: ME(), t: Date.now() + made.length, criteria: {c: W.c, n: W.n, f: W.f, i: W.i, feb: !!W.feb, pace: GEN.pace, pref: GEN.pref, route: t.id, must: must.slice(0, 20), avoid: av.slice(0, 20), group: !!GEN.useGroup}, note: `Generated: ${GEN.pace} pace, ${GEN.pref} transport, culture ${W.c}/5, nature ${W.n}/5, food & fun ${W.f}/5, Instagram ${W.i}/5.${must.length ? ' Must-include: ' + must.map(short).join(', ') + '.' : ''}`};
         const id = newId() + made.length; mine[id] = np; made.push(ME() + '/' + id); } });
       cur = made[0]; passChoice = null; saveMine(); recompute(); PL.who = 'mine'; PL.sort = 'new'; render(); fitPlan();
       toast(`${made.length} new plan${made.length > 1 ? 's' : ''} created${missed.size ? ' – could not fit: ' + [...missed].map(short).join(', ') : must.length ? ' – all your places are in' : ''}.`);
@@ -1642,7 +1653,7 @@ function renderGroup() {
     const nm = u === ME() ? (meName() === 'You' ? 'You' : meName() + ' (you)') : (G.names[u] || 'Member'); return `<div class="mem"><span class="av">${esc((nm[0] || '?').toUpperCase())}</span><b>${esc(nm)}</b><small>${nPl} plan${nPl === 1 ? '' : 's'} · ${nV} vote${nV === 1 ? '' : 's'}</small></div>`; }).join('')}</div>
    ${shim ? `<div class="btnrow"><button class="btn tonal sm" id="copyLink">Copy link for friends</button>${G.db ? '<button class="btn tonal sm" id="renMe">Change my name</button>' : ''}</div>` : ''}</section>`;
   const prs = Object.entries(all).map(([k, pl]) => ({k, pl, v: voteFor('p', k)})).sort((a, b) => b.v.score - a.v.score);
-  h += `<section class="card"><h2>Vote on plans</h2><p class="small">👍 / 👎 – the top plan wins. Tap a name to open it.</p>${prs.map((r, i) => `<div class="vrowp"><span class="rank">${i + 1}</span><a href="#" data-openplan="${esc(r.k)}"><b>${esc(r.pl.name)}</b><small>${esc(authorOf(r.k, r.pl))}</small></a>${planVoteUI(r.k)}</div>`).join('')}</section>`;
+  h += `<section class="card"><h2>Vote on plans</h2><p class="small">👍 / 👎 – the top plan wins. Tap a name to open it.</p>${prs.map((r, i) => `<div class="vrowp"><span class="rank">${i + 1}</span><a href="#" data-openplan="${esc(r.k)}"><b>${esc(r.pl.name)}</b><small>${esc(authorOf(r.k, r.pl))}</small>${critChips(r.pl)}</a>${planVoteUI(r.k)}</div>`).join('')}</section>`;
   const ranked = DEST.filter(x => !x.air).map(x => ({x, v: voteFor('v', x.id)})).sort((a, b) => b.v.score - a.v.score || b.x.fame - a.x.fame);
   h += `<section class="card"><h2>Vote on places</h2><p class="small">❤ must see · 👍 yes · ✕ skip. Must-sees and skips feed into "Generate new plans".</p>${ranked.map(r => `<div class="vrowp"><a href="#" data-place="${r.x.id}"><b>${esc(r.x.n)}</b><small>${esc(r.x.r)} · ${fameTxt(r.x.fame)}${r.v.names.length ? ' · ' + esc(r.v.names.join(', ')) : ''}</small></a>${placeVoteUI(r.x.id)}</div>`).join('')}</section>`;
   $('#p-group').innerHTML = h;
@@ -1656,7 +1667,9 @@ function validPlan(p) { if (!p || typeof p !== 'object' || !Array.isArray(p.stay
   for (const k in p.days) { if (!(+k >= 1 && +k <= 16) || !Array.isArray(p.days[k]) || !p.days[k].every(v => D[v] && !D[v].air)) return false; }
   p.name = String(p.name || 'Plan').slice(0, 48); p.start = /^\d{4}-\d{2}-\d{2}$/.test(p.start) ? p.start : '2027-02-12'; p.arrive = ['narita', 'haneda'].includes(p.arrive) ? p.arrive : 'narita'; p.depart = ['narita', 'haneda', 'kix'].includes(p.depart) ? p.depart : 'narita'; p.pref = ['balanced', 'cheap', 'fast'].includes(p.pref) ? p.pref : 'balanced';
   if (p.ov && typeof p.ov === 'object') { for (const k in p.ov) if (!Array.isArray(p.ov[k]) || !p.ov[k].every(x => EK[x])) delete p.ov[k]; } else p.ov = {};
-  if (p.meta && typeof p.meta === 'object') { p.meta = {by: String(p.meta.by || ''), t: +p.meta.t || 0, note: String(p.meta.note || '').slice(0, 400), from: String(p.meta.from || '').slice(0, 80)}; } else p.meta = {}; return true; }
+  if (p.meta && typeof p.meta === 'object') { const oc = p.meta.criteria; const num = v => Math.max(0, Math.min(5, Math.round(+v || 0)));
+    p.meta = {by: String(p.meta.by || ''), t: +p.meta.t || 0, note: String(p.meta.note || '').slice(0, 400), from: String(p.meta.from || '').slice(0, 80)};
+    if (oc && typeof oc === 'object') p.meta.criteria = {c: num(oc.c), n: num(oc.n), f: num(oc.f), i: oc.i == null ? null : num(oc.i), feb: !!oc.feb, pace: ['relaxed', 'normal', 'packed'].includes(oc.pace) ? oc.pace : 'normal', pref: ['balanced', 'cheap', 'fast'].includes(oc.pref) ? oc.pref : 'balanced', route: String(oc.route || '').slice(0, 20), must: Array.isArray(oc.must) ? oc.must.filter(id => D[id]).slice(0, 20) : [], avoid: Array.isArray(oc.avoid) ? oc.avoid.filter(id => D[id]).slice(0, 20) : []}; } else p.meta = {}; return true; }
 
 // =================== Ask Claude ===================
 function aiBox() {
