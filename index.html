@@ -157,6 +157,13 @@ input[type=range]{accent-color:var(--accent);height:30px;width:100%}
 .secs{margin-top:12px}.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}.sec>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-weight:700;font-size:16px;min-height:48px}.sec>summary::-webkit-details-marker{display:none}.sec>summary small{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:6px}
 .sec[open]>summary .ic{transform:rotate(180deg)}.sec .ic{transition:transform .15s;color:var(--muted)}.secb{padding:0 16px 14px}.secb p{margin:6px 0}.secb h4{margin:12px 0 4px;font-size:15px}.secb ul{margin:4px 0;padding-left:20px}.sec.feb{background:light-dark(#f1f5f8,#1b2430)}
 .tag.on{background:var(--accent);color:var(--card)}
+
+.filters .tog{white-space:nowrap;flex:none;margin-top:0}
+.planbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px;position:sticky;top:-14px;z-index:4}
+.planbar label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);font-weight:700;flex:1 1 240px}.planbar select{font-weight:700;color:var(--ink)}
+.pgrp{border:1px solid var(--line);border-radius:14px;background:var(--bg2)}.pgrp>summary{list-style:none;display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;min-height:46px;position:sticky;top:0;background:var(--bg2);border-radius:14px;z-index:1}.pgrp>summary::-webkit-details-marker{display:none}
+.pgrp>summary b{font-size:16px}.pgrp>summary small{color:var(--muted);flex:1}.pgrp>summary .ic{color:var(--muted);transition:transform .15s}.pgrp[open]>summary .ic{transform:rotate(180deg)}.selc{color:var(--accent);font-weight:700}
+.pgl{display:flex;flex-direction:column;gap:8px;padding:0 8px 8px}.picker{max-height:680px}
 @media(max-width:900px){
  body{overflow:auto}header{padding:8px 12px;gap:6px 10px}.brand h1{font-size:17px}.brand small{display:none}.sun{width:22px;height:22px}
  #curPlan{flex:1;max-width:none}#kpis{margin-left:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px}.kpi{min-width:0;padding:4px 8px}.kpi b{font-size:17px}.kpi small{max-width:none}
@@ -165,6 +172,7 @@ input[type=range]{accent-color:var(--accent);height:30px;width:100%}
  #mapwrap{flex:none;height:42vh;height:42dvh;transition:height .2s}body[data-maph=s] #mapwrap{height:26vh;height:26dvh}body[data-maph=l] #mapwrap{height:70vh;height:70dvh}body[data-maph=x] #mapwrap{display:none}
  .mapbar{display:flex;position:absolute;left:12px;top:12px}.mapbar button{font-size:14px;font-weight:700;padding:0 12px}
  body.nomap #mapwrap{display:block}body.nomap .layout{display:flex}
+ .planbar,.placebar{position:static}
  aside{min-height:70vh}#tabs{position:sticky;top:0;z-index:5}#tabs button{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 8px;min-height:54px}
  .pane{overflow:visible;padding-bottom:40px}.legend{display:none}
  .prow{grid-template-columns:minmax(0,1fr) auto}.pnum{grid-column:1/3;grid-row:2}
@@ -917,6 +925,10 @@ function scene(x, cls = 'pic') {
   if (blossom) for (let i = 0; i < 40; i++) s += `<circle cx="${(r() * 600).toFixed(0)}" cy="${(r() * 250).toFixed(0)}" r="${(2 + r() * 4).toFixed(1)}" fill="#f29bb6" opacity=".85"/>`;
   return s + `<text x="20" y="242" font-size="20" font-weight="900" fill="#fff" opacity=".9" style="paint-order:stroke;stroke:${c};stroke-width:5px">${esc(x.jp)}</text></svg>`;
 }
+const PGC = new Set();
+const AREAS = [['Tokyo & around', 'tokyo yokohama kamakura kawagoe nikko'], ['Mt Fuji & Izu', 'hakone kawaguchiko atami kawazu'], ['Japanese Alps & Nagano', 'karuizawa nagano snowmonkey matsumoto kiso takayama shirakawago gokayama okuhida kamikochi gero'], ['Kanazawa & Sea of Japan', 'kanazawa kinosaki amanohashidate'], ['Nagoya & Ise', 'nagoya inuyama ise hikone'], ['Kyoto', 'kyoto arashiyama fushimi uji'], ['Osaka, Nara & Kobe', 'osaka usj nara kobe arima himeji'], ['Kōyasan & Wakayama', 'koyasan shirahama'], ['Hiroshima & the West', 'okayama naoshima hiroshima']];
+const AREA = {}; AREAS.forEach(([n, ids]) => ids.split(' ').forEach(id => { AREA[id] = n; }));
+const areaOf = id => AREA[id] || (D[id] ? D[id].r : '');
 const fameTxt = f => ['', 'Local tip', 'Hidden gem', 'Well known', 'Famous', 'World-famous'][f || 0];
 const dots = (v, max = 5, cls = '') => `<span class="dots ${cls}">${Array.from({length: max}, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
 
@@ -1103,22 +1115,28 @@ function renderPlans() {
 function genCount() { return GEN.route === 'all' ? 5 * GEN.n : GEN.n; }
 function mustList() { return [...new Set([...fav].concat(GEN.useGroup ? groupMust() : []))].filter(id => D[id] && !D[id].air); }
 function genCard() {
-  const must = mustList(); const regions = ['All', ...new Set(DEST.filter(x => !x.air).map(x => x.r))];
+  const must = mustList();
   const types = ['All', ...Object.keys(TYPES).filter(t => DEST.some(x => (x.t || []).includes(t)))];
-  let list = DEST.filter(x => !x.air && (GEN.reg === 'All' || x.r === GEN.reg) && (GEN.type === 'All' || (x.t || []).includes(GEN.type)));
-  const sorts = {match: (a, b) => score(b, W) - score(a, W), fame: (a, b) => b.fame - a.fame || score(b, W) - score(a, W), votes: (a, b) => voteFor('v', b.id).score - voteFor('v', a.id).score || b.fame - a.fame, feb: (a, b) => b.feb - a.feb || score(b, W) - score(a, W)};
+  const qq = (GEN.q || '').toLowerCase();
+  let list = DEST.filter(x => !x.air && (GEN.reg === 'All' || areaOf(x.id) === GEN.reg) && (GEN.type === 'All' || (x.t || []).includes(GEN.type)) && (!GEN.fame || (GEN.fame === 5 ? x.fame >= 5 : GEN.fame === 3 ? x.fame >= 3 : x.fame <= 2)) && (!GEN.feb || x.feb >= 4) && (!GEN.sel || fav.has(x.id)) && (!qq || (x.n + ' ' + (x.hl || []).join(' ') + ' ' + x.d).toLowerCase().includes(qq)));
+  const sorts = {match: (a, b) => score(b, W) - score(a, W), fame: (a, b) => b.fame - a.fame || score(b, W) - score(a, W), votes: (a, b) => voteFor('v', b.id).score - voteFor('v', a.id).score || b.fame - a.fame, feb: (a, b) => b.feb - a.feb || score(b, W) - score(a, W), quiet: (a, b) => a.crowd - b.crowd || score(b, W) - score(a, W)};
   list.sort(sorts[GEN.sort] || sorts.match); const n = genCount();
+  const card = x => { const on = fav.has(x.id); return `<div class="pk ${on ? 'on' : ''}"><button class="pkimg" data-place="${x.id}" aria-label="Open ${esc(x.n)}">${scene(x, 'pic sm')}</button>
+     <div class="pkb"><button class="tl" data-place="${x.id}"><b>${esc(x.n)}</b><small>${fameTxt(x.fame)} · ${pct(score(x, W))}% match</small></button>
+      <div class="meta"><span title="Fame">${ic('star', 13)} ${dots(x.fame)}</span><span>${x.feb === 0 ? '<b class="bad">closed in Feb</b>' : 'Feb ' + dots(x.feb, 5, 'blue')}</span><span>Crowds ${dots(x.crowd, 5, 'gray')}</span></div>
+      <p class="hl">${esc((x.hl || []).slice(0, 3).join(' · '))}</p></div>
+     <button class="mustb ${on ? 'on' : ''}" data-must="${x.id}" ${x.feb === 0 ? 'disabled' : ''}>${on ? '✓ In' : '+ Add'}</button></div>`; };
+  const groups = AREAS.map(([name]) => ({name, items: list.filter(x => areaOf(x.id) === name)})).filter(g => g.items.length);
   return `<section class="card gen" id="genCard"><h2>Generate new plans</h2><p class="small">Pick the places you want for sure, set your style, then generate. Each result is saved as a new plan in your name – the selected plan stays unchanged.</p>
    <h3>1 · Places you want 100% in the plan <small>${must.length} selected</small></h3>
    <div class="mustsel">${must.length ? must.map(id => `<span class="chip on">${esc(short(id))}${fav.has(id) ? `<button data-must="${id}" aria-label="remove ${esc(short(id))}">×</button>` : ' <small>(group ❤)</small>'}</span>`).join('') : '<small class="muted">None yet – choose below. Tap a name or photo to see everything about it.</small>'}</div>
-   <div class="filters"><select id="mReg" aria-label="Region">${regions.map(r => `<option value="${esc(r)}" ${GEN.reg === r ? 'selected' : ''}>${r === 'All' ? 'All regions' : esc(r)}</option>`).join('')}</select>
+   <div class="filters"><input id="mQ" placeholder="Search…" value="${esc(GEN.q || '')}" aria-label="Search places">
+    <select id="mReg" aria-label="Area">${['All', ...AREAS.map(x => x[0])].map(r => `<option value="${esc(r)}" ${GEN.reg === r ? 'selected' : ''}>${r === 'All' ? 'All areas' : esc(r)}</option>`).join('')}</select>
     <select id="mType" aria-label="Category">${types.map(t => `<option value="${t}" ${GEN.type === t ? 'selected' : ''}>${t === 'All' ? 'All categories' : esc(TYPES[t])}</option>`).join('')}</select>
-    <select id="mSort" aria-label="Sort">${[['match', 'Best match for us'], ['fame', 'Most famous'], ['votes', 'Group votes'], ['feb', 'Best in February']].map(([v, t]) => `<option value="${v}" ${GEN.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-   <div class="picker">${list.map(x => { const on = fav.has(x.id); return `<div class="pk ${on ? 'on' : ''}"><button class="pkimg" data-place="${x.id}" aria-label="Open ${esc(x.n)}">${scene(x, 'pic sm')}</button>
-     <div class="pkb"><button class="tl" data-place="${x.id}"><b>${esc(x.n)}</b><small>${esc(x.r)} · ${fameTxt(x.fame)} · ${pct(score(x, W))}% match</small></button>
-      <div class="meta"><span title="Fame">${ic('star', 13)} ${dots(x.fame)}</span><span>${x.feb === 0 ? '<b class="bad">closed in Feb</b>' : 'Feb ' + dots(x.feb, 5, 'blue')}</span><span>Crowds ${dots(x.crowd, 5, 'gray')}</span></div>
-      <p class="hl">${esc((x.hl || []).slice(0, 3).join(' · '))}</p></div>
-     <button class="mustb ${on ? 'on' : ''}" data-must="${x.id}" ${x.feb === 0 ? 'disabled' : ''}>${on ? '✓ In' : '+ Add'}</button></div>`; }).join('')}</div>
+    <select id="mFame" aria-label="Fame">${[[0, 'Any fame'], [5, 'World-famous'], [3, 'Famous & well known'], [2, 'Hidden gems']].map(([v, t]) => `<option value="${v}" ${(GEN.fame || 0) == v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <select id="mSort" aria-label="Sort">${[['match', 'Best match for us'], ['fame', 'Most famous'], ['votes', 'Group votes'], ['feb', 'Best in February'], ['quiet', 'Least crowded']].map(([v, t]) => `<option value="${v}" ${GEN.sort === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <label class="tog"><input type="checkbox" id="mFeb" ${GEN.feb ? 'checked' : ''}> great in February</label><label class="tog"><input type="checkbox" id="mSel" ${GEN.sel ? 'checked' : ''}> only selected</label></div>
+   <div class="picker">${groups.length ? groups.map(g => { const k = g.items.filter(x => fav.has(x.id)).length; return `<details class="pgrp" data-grp="${esc(g.name)}" ${PGC.has(g.name) ? '' : 'open'}><summary><b>${esc(g.name)}</b><small>${g.items.length} place${g.items.length > 1 ? 's' : ''}${k ? ' · <span class="selc">' + k + ' selected</span>' : ''}</small>${ic('down', 18)}</summary><div class="pgl">${g.items.map(card).join('')}</div></details>`; }).join('') : '<p class="fine">Nothing matches – loosen the filters.</p>'}</div>
    <h3>2 · Your style</h3>
    <div class="ggrid">
     <label>Route<select id="gRoute"><option value="best" ${GEN.route === 'best' ? 'selected' : ''}>Best route for my places</option>${TEMPLATES.map(t => `<option value="${t.id}" ${GEN.route === t.id ? 'selected' : ''}>${esc(t.n)}</option>`).join('')}<option value="current" ${GEN.route === 'current' ? 'selected' : ''}>Same cities as the selected plan</option><option value="all" ${GEN.route === 'all' ? 'selected' : ''}>All 5 route types (one plan each)</option></select></label>
@@ -1137,6 +1155,10 @@ function bindGen() {
   const upd = () => keepScroll(() => { GEN = {...GEN, route: $('#gRoute').value, pace: $('#gPace').value, pref: $('#gPref').value, n: +$('#gN').value, useGroup: $('#gGroup').checked}; store.set('gen2', GEN); });
   ['#gRoute', '#gPace', '#gPref', '#gN', '#gGroup'].forEach(s => $(s).onchange = upd);
   [['#mReg', 'reg'], ['#mType', 'type'], ['#mSort', 'sort']].forEach(([s, k]) => $(s).onchange = e => keepScroll(() => { GEN[k] = e.target.value; store.set('gen2', GEN); }));
+  $('#mFame').onchange = e => keepScroll(() => { GEN.fame = +e.target.value; store.set('gen2', GEN); });
+  [['#mFeb', 'feb'], ['#mSel', 'sel']].forEach(([s, k]) => $(s).onchange = e => keepScroll(() => { GEN[k] = e.target.checked; store.set('gen2', GEN); }));
+  $('#mQ').oninput = e => { clearTimeout(window.__mq); window.__mq = setTimeout(() => { keepScroll(() => { GEN.q = e.target.value; }); const q = $('#mQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
+  $$('.pgrp').forEach(d => d.addEventListener('toggle', () => { d.open ? PGC.delete(d.dataset.grp) : PGC.add(d.dataset.grp); }));
   $$('#p-plans [data-must]').forEach(b => b.onclick = () => keepScroll(() => { const id = b.dataset.must; fav.has(id) ? fav.delete(id) : fav.add(id); store.set('fav', [...fav]); }));
   $$('#genCard [data-place]').forEach(b => b.onclick = () => openPlace(b.dataset.place));
   $$('#p-plans [data-w]').forEach(i => i.oninput = () => { W[i.dataset.w] = +i.value; i.nextElementSibling.textContent = i.value; store.set('w', W); });
@@ -1172,9 +1194,14 @@ function addOptions(day) {
   return DEST.filter(x => !x.air && !day.visits.includes(x.id)).map(x => ({x, t: x.id === base ? 0 : travelMin(base, x.id), s: score(x, W)}))
     .filter(o => o.t <= 240).sort((a, b) => (b.s - b.t / 150) - (a.s - a.t / 150)).map(o => `<option value="${o.x.id}">${pct(o.s)}% · ${esc(o.x.n)} · ${o.t ? hm(o.t) + ' away' : 'here'}${o.x.feb === 0 ? ' · closed' : ''}</option>`).join('');
 }
+function planBar() {
+  const all = allPlans(); const ks = Object.keys(all); const grp = [['Suggested', ks.filter(k => k.startsWith('builtin/'))], ['My plans', ks.filter(isMine)], ['Friends\' plans', ks.filter(k => !k.startsWith('builtin/') && !isMine(k))]];
+  return `<div class="planbar"><label>Plan<select id="pbSel">${grp.filter(g => g[1].length).map(([n, l]) => `<optgroup label="${esc(n)}">${l.map(k => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(all[k].name)}${isMine(k) || k.startsWith('builtin/') ? '' : ' – ' + esc(authorOf(k, all[k]))}</option>`).join('')}</optgroup>`).join('')}</select></label><span class="pbm">${planVoteUI(cur)}</span></div>`;
+}
+function bindPlanBar(root) { const s = root.querySelector('#pbSel'); if (s) s.onchange = () => { cur = s.value; store.set('cur', cur); passChoice = null; openDay = null; recompute(); render(); fitPlan(); }; }
 function renderDays() {
   const p = P(); const act = activeSet(); const w = R.warn; const nights = p.stays.reduce((s, x) => s + x[1], 0);
-  let h = `<div class="hint">${ic('days', 16)} <span><b>How to change this plan:</b> tap a day to add/remove places or pick other trains; under <b>Where you sleep</b> change cities, nights and their order.</span></div>`;
+  let h = planBar() + `<div class="hint">${ic('days', 16)} <span><b>How to change this plan:</b> tap a day to add/remove places or pick other trains; under <b>Where you sleep</b> change cities, nights and their order.</span></div>`;
   h += !isMine(cur) ? `<div class="banner">${ic('lock', 16)} <span><b>${esc(p.name)}</b> by ${esc(authorOf(cur, p))} is locked. Change anything below and it's saved automatically as <b>your own new plan</b>.</span></div>` : '';
   h += `<section class="card"><div class="ggrid">
     <label>Start date<input type="date" id="start" value="${esc(p.start)}"></label>
@@ -1205,6 +1232,7 @@ function renderDays() {
   });
   h += `<p class="fine">Prices per adult (€ at ${RATE} ¥/€), intercity & day-trip transport only – no city metro, entries or hotels. ≈ = estimated.</p>`;
   $('#p-days').innerHTML = h;
+  bindPlanBar($('#p-days')); bindVotes($('#p-days'));
   $('#start').onchange = e => mutate(x => { x.start = e.target.value || x.start; });
   $('#arr').onchange = e => mutate(x => { x.arrive = e.target.value; });
   $('#dep').onchange = e => mutate(x => { x.depart = e.target.value; });
@@ -1227,7 +1255,7 @@ function renderExplore() {
   if (selDest) return renderPlace(selDest);
   const regions = ['All', ...new Set(DEST.filter(x => !x.air).map(x => x.r))];
   let list = DEST.filter(x => !x.air).map(x => ({x, s: score(x, W), nb: nearestBase(x), v: voteFor('v', x.id)}));
-  if (F.region !== 'All') list = list.filter(o => o.x.r === F.region);
+  if (F.region !== 'All') list = list.filter(o => areaOf(o.x.id) === F.region);
   if (F.type !== 'All') list = list.filter(o => (o.x.t || []).includes(F.type));
   if (F.fame) list = list.filter(o => F.fame === 5 ? o.x.fame >= 5 : F.fame === 3 ? o.x.fame >= 3 && o.x.fame <= 4 : o.x.fame <= 2);
   if (F.quiet) list = list.filter(o => o.x.crowd <= 2);
@@ -1243,7 +1271,7 @@ function renderExplore() {
    <div class="filters"><input id="q" placeholder="Search places, sights…" value="${esc(F.q)}" aria-label="Search">
     <select id="fType" aria-label="Type">${types.map(t => `<option value="${t}" ${F.type === t ? 'selected' : ''}>${t === 'All' ? 'All types' : esc(TYPES[t])}</option>`).join('')}</select>
     <select id="fFame" aria-label="Fame">${[[0, 'Any fame'], [5, 'World-famous only'], [3, 'Famous & well known'], [2, 'Hidden gems']].map(([v, n]) => `<option value="${v}" ${F.fame == v ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <select id="reg" aria-label="Region">${regions.map(r => `<option value="${esc(r)}" ${F.region === r ? 'selected' : ''}>${r === 'All' ? 'All regions' : esc(r)}</option>`).join('')}</select>
+    <select id="reg" aria-label="Region">${['All', ...AREAS.map(x => x[0])].map(r => `<option value="${esc(r)}" ${F.region === r ? 'selected' : ''}>${r === 'All' ? 'All areas' : esc(r)}</option>`).join('')}</select>
     <select id="reach" aria-label="Distance">${[[0, 'Any distance'], [60, '≤ 1 h from my bases'], [120, '≤ 2 h'], [180, '≤ 3 h']].map(([v, n]) => `<option value="${v}" ${F.reach == v ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <select id="sort" aria-label="Sort">${[['match', 'Best match'], ['fame', 'Most famous'], ['votes', 'Group votes'], ['feb', 'Best in February'], ['quiet', 'Least crowded'], ['near', 'Closest']].map(([v, n]) => `<option value="${v}" ${F.sort === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <label class="tog"><input type="checkbox" id="fQuiet" ${F.quiet ? 'checked' : ''}> quiet only</label><label class="tog"><input type="checkbox" id="hc" ${F.hideClosed ? 'checked' : ''}> hide closed</label></div></section>
@@ -1353,7 +1381,7 @@ function renderPasses() {
   const act = activeSet(); const opt = R.opt; const tick = opt.base; const bestR = opt.list[0]; const bestNoNone = opt.list.find(r => r.set.length);
   const jr = PASSES.find(p => p.id === 'jrp7'); const jw = passWindowValue(jr, R.segs);
   const buy = bestR.set.length > 0;
-  let h = `<section class="card verdict ${buy ? 'yes' : 'no'}"><span class="eyebrow">For "${esc(P().name)}"</span>
+  let h = planBar() + `<section class="card verdict ${buy ? 'yes' : 'no'}"><span class="eyebrow">For "${esc(P().name)}"</span>
    <h2>${buy ? `Buy the ${esc(bestR.set.map(passShort).join(' + '))}` : 'Don\'t buy a rail pass – single tickets are cheaper'}</h2>
    <div class="vrow"><div><span>All single tickets</span>${money(tick * PAX)}</div><div><span>${buy ? 'With the pass' : 'Best pass option' + (bestNoNone ? ': ' + esc(bestNoNone.set.map(passShort).join(' + ')) : '')}</span>${bestNoNone ? money((buy ? bestR.cost : bestNoNone.cost) * PAX) : '<b>–</b>'}</div><div><span>${buy ? 'You save' : 'Pass would cost extra'}</span><b class="${buy ? 'save' : 'lose'}">${E(Math.abs(tick - (buy ? bestR.cost : (bestNoNone ? bestNoNone.cost : tick))) * PAX)}</b></div></div>
    <p>${buy ? `The pass covers ${E(bestR.set.reduce((s, a) => s + (passWindowValue(PASSES.find(q => q.id === a.id), R.segs) || {val: 0}).val, 0))} of tickets in its days but costs ${E(bestR.set.reduce((s, a) => s + a.y, 0))}.` :
@@ -1380,6 +1408,7 @@ function renderPasses() {
   h += `<tr><td></td><td>Passes</td><td class="r">${E(act.reduce((a, x) => a + x.y, 0) * PAX)}</td></tr><tr><th></th><th>Total</th><th class="r">${E(planCost(act, R.segs) * PAX)}</th></tr></tbody></table></div>
   <p class="fine">JR Pass prices = official online price (¥50,000/80,000/100,000); overseas agents charge ¥53,000/84,000/105,000 since 1 Oct 2026.</p>`;
   $('#p-passes').innerHTML = h;
+  bindPlanBar($('#p-passes')); bindVotes($('#p-passes'));
   $$('[data-pc]').forEach(b => b.onclick = () => { passChoice = b.dataset.pc === 'auto' ? null : []; render(); });
   $$('[data-usepass]').forEach(b => b.onclick = () => { const [id, st] = b.dataset.usepass.split('@'); passChoice = [{id, start: +st}]; render(); });
 }
@@ -1422,11 +1451,11 @@ function renderGroup() {
     slow: ['Group data is slow to load', 'Check your connection – it keeps trying.'], error: ['Group data unavailable', 'Try reloading later.']}[G.status] || ['', ''];
   const votes = allVotes(); const members = new Set([...Object.keys(votes), ...G.shared.map(s => s.uid)]); if (G.uid) members.add(G.uid);
   const all = allPlans();
-  let h = `<section class="card status ${G.status}"><h2>${st[0]}</h2><p>${st[1]}</p>
-   ${window.claude && window.claude.shim ? `<div class="btnrow"><button class="btn" id="copyLink">Copy link for friends</button>${G.db ? '<button class="btn tonal" id="renMe">Change my name</button>' : ''}</div><p class="small">No account needed – friends open the link, type their name, and can add plans, vote and upload photos.</p>` :
-   `<details><summary class="small"><b>How to invite friends</b></summary><ol class="small"><li>Open this planner on claude.ai → <b>Share</b> (top right).</li><li>Invite each friend by email as <b>Editor</b>. Friends need a free Claude account.</li></ol></details>`}</section>`;
+  const shim = window.claude && window.claude.shim;
+  let h = G.status === 'online' ? '' : `<section class="card status ${G.status}"><h2>${st[0]}</h2><p>${st[1]}</p></section>`;
   h += `<section class="card"><h2>Who's planning <small>${members.size}</small></h2><div class="members">${[...members].map(u => { const nPl = Object.keys(all).filter(k => k.startsWith(u + '/')).length; const nV = Object.keys((votes[u] || {}).v || {}).length + Object.keys((votes[u] || {}).p || {}).length;
-    const nm = u === ME() ? (meName() === 'You' ? 'You' : meName() + ' (you)') : (G.names[u] || 'Member'); return `<div class="mem"><span class="av">${esc((nm[0] || '?').toUpperCase())}</span><b>${esc(nm)}</b><small>${nPl} plan${nPl === 1 ? '' : 's'} · ${nV} vote${nV === 1 ? '' : 's'}</small></div>`; }).join('')}</div></section>`;
+    const nm = u === ME() ? (meName() === 'You' ? 'You' : meName() + ' (you)') : (G.names[u] || 'Member'); return `<div class="mem"><span class="av">${esc((nm[0] || '?').toUpperCase())}</span><b>${esc(nm)}</b><small>${nPl} plan${nPl === 1 ? '' : 's'} · ${nV} vote${nV === 1 ? '' : 's'}</small></div>`; }).join('')}</div>
+   ${shim ? `<div class="btnrow"><button class="btn tonal sm" id="copyLink">Copy link for friends</button>${G.db ? '<button class="btn tonal sm" id="renMe">Change my name</button>' : ''}</div>` : ''}</section>`;
   const prs = Object.entries(all).map(([k, pl]) => ({k, pl, v: voteFor('p', k)})).sort((a, b) => b.v.score - a.v.score);
   h += `<section class="card"><h2>Vote on plans</h2><p class="small">👍 / 👎 – the top plan wins. Tap a name to open it.</p>${prs.map((r, i) => `<div class="vrowp"><span class="rank">${i + 1}</span><a href="#" data-openplan="${esc(r.k)}"><b>${esc(r.pl.name)}</b><small>${esc(authorOf(r.k, r.pl))}</small></a>${planVoteUI(r.k)}</div>`).join('')}</section>`;
   const ranked = DEST.filter(x => !x.air).map(x => ({x, v: voteFor('v', x.id)})).sort((a, b) => b.v.score - a.v.score || b.x.fame - a.x.fame);
