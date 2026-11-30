@@ -132,6 +132,7 @@ input[type=range]{accent-color:var(--accent);height:30px;width:100%}
 .dcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .15s}.dcard:hover{box-shadow:0 6px 20px rgba(0,0,0,.1)}.dcard.in{border-color:var(--accent)}
 .dcm{position:relative;border:0;padding:0;background:none;cursor:pointer;display:block;width:100%}
 .pic{width:100%;height:150px;object-fit:cover;display:block}.pic.big{height:min(300px,40vh);border-radius:16px}
+.ph-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:linear-gradient(160deg,var(--tonal),var(--bg2));color:var(--muted);text-align:center;padding:8px}.ph-none .phj{font-size:22px;font-weight:700;color:var(--ink);opacity:.55}.ph-none .phn{font-weight:700;font-size:14px}.ph-none small{font-size:11.5px}.pic.sm.ph-none .phj{font-size:15px}.pic.sm.ph-none small,.pic.sm.ph-none .phn{display:none}
 .match{position:absolute;right:10px;top:10px;background:var(--card);color:var(--ink);border-radius:999px;padding:3px 10px;font-weight:900;font-size:13.5px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .inp{position:absolute;left:10px;top:10px;background:var(--accent);color:var(--card);border-radius:999px;padding:2px 10px;font-weight:700;font-size:12.5px}
 .dcb{padding:10px 14px 14px;display:flex;flex-direction:column;gap:5px;flex:1}
@@ -756,12 +757,13 @@ const WK = (() => {
   function loadThumbs() {
     if (!live) return Promise.resolve(thumbs); if (thumbsP) return thumbsP;
     let cache = null; try { cache = JSON.parse(localStorage.getItem('jp3_wthumbs') || 'null'); } catch (e) {}
-    if (cache && cache.v === 2 && Date.now() - cache.t < 7 * 864e5) { Object.assign(thumbs, cache.d); return thumbsP = Promise.resolve(thumbs); }
-    const titles = Object.keys(WIKI).map(id => WIKI[id][0][0]);
-    thumbsP = q('en.wikipedia.org', {action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '640', titles: titles.join('|')}).then(j => {
-      const m = mapBack(j, titles); const byT = {}; (j.query.pages || []).forEach(p => { if (p.thumbnail) byT[p.title] = p.thumbnail.source; });
-      Object.keys(WIKI).forEach(id => { const u = byT[m[WIKI[id][0][0]]]; if (u) thumbs[id] = u; });
-      try { localStorage.setItem('jp3_wthumbs', JSON.stringify({v: 2, t: Date.now(), d: thumbs})); } catch (e) {}
+    const ids = Object.keys(WIKI);
+    if (cache && cache.v === 3 && Date.now() - cache.t < 7 * 864e5 && ids.every(id => id in cache.d)) { for (const k in cache.d) if (cache.d[k]) thumbs[k] = cache.d[k]; return thumbsP = Promise.resolve(thumbs); }
+    const titles = [...new Set(ids.flatMap(id => WIKI[id][0]))]; const chunks = []; for (let i = 0; i < titles.length; i += 45) chunks.push(titles.slice(i, i + 45));
+    thumbsP = Promise.all(chunks.map(ch => q('en.wikipedia.org', {action: 'query', prop: 'pageimages', piprop: 'thumbnail', pithumbsize: '800', pilicense: 'any', titles: ch.join('|')}).then(j => ({j, ch})).catch(() => null))).then(res => {
+      const byT = {}; res.filter(Boolean).forEach(({j, ch}) => { const m = mapBack(j, ch); const pg = {}; (j.query.pages || []).forEach(p => { if (p.thumbnail && !/\.svg/i.test(p.thumbnail.source)) pg[p.title] = p.thumbnail.source; }); ch.forEach(t => { if (pg[m[t]]) byT[t] = pg[m[t]]; }); });
+      const d = {}; ids.forEach(id => { const t = WIKI[id][0].find(x => byT[x]); d[id] = t ? byT[t] : ''; if (d[id]) thumbs[id] = d[id]; });
+      try { localStorage.setItem('jp3_wthumbs', JSON.stringify({v: 3, t: Date.now(), d})); } catch (e) {}
       return thumbs; }).catch(() => thumbs);
     return thumbsP;
   }
@@ -1099,19 +1101,7 @@ function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0)
 function scene(x, cls = 'pic') {
   if (x.ph != null && PHOTOS[x.ph]) return `<img class="${cls}" src="${PHOTOS[x.ph]}" alt="${esc(x.n)}">`;
   if (WK.thumbs[x.id]) return `<img class="${cls}" src="${esc(WK.thumbs[x.id])}" alt="${esc(x.n)}" loading="lazy" referrerpolicy="no-referrer">`;
-  const c = RC[x.r] || '#555'; let h = hash(x.id); const r = () => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; return (h % 1000) / 1000; };
-  const snow = (x.t || []).includes('snow'), coast = (x.t || []).some(t => t === 'coast'), blossom = (x.t || []).includes('blossom');
-  const ridge = (y0, amp, n) => { let d = `M0 ${y0}`; for (let i = 1; i <= n; i++) d += ` L${(i * 600 / n).toFixed(0)} ${(y0 - r() * amp).toFixed(0)}`; return d + ' L600 260 L0 260Z'; };
-  const sunX = 170 + r() * 120, uid = 'g' + x.id;
-  let s = `<svg class="${cls} scene" viewBox="0 0 600 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustration of ${esc(x.n)}"><defs><linearGradient id="${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${snow ? '#dfe9f3' : '#f6d9c8'}"/><stop offset="1" stop-color="${snow ? '#f7f9fc' : '#fdf3e7'}"/></linearGradient></defs>
-    <rect width="600" height="260" fill="url(#${uid})"/><circle cx="${sunX}" cy="${60 + r() * 30}" r="${26 + r() * 10}" fill="#d9381e" opacity=".85"/>
-    <path d="${ridge(150, 70, 7)}" fill="${c}" opacity=".22"/><path d="${ridge(185, 55, 9)}" fill="${c}" opacity=".38"/>`;
-  if (coast) s += `<path d="M0 215 Q75 205 150 215 T300 215 T450 215 T600 215 V260 H0Z" fill="${c}" opacity=".5"/><path d="M0 232 Q75 222 150 232 T300 232 T450 232 T600 232" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>`;
-  else s += `<path d="${ridge(222, 25, 12)}" fill="${c}" opacity=".7"/>`;
-  s += `<g transform="translate(${330 + r() * 40} ${46}) scale(4)" fill="none" stroke="${snow ? '#1b1d24' : '#1b1d24'}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"><path d="${MOTIF[x.m] || MOTIF.temple}"/></g>`;
-  if (snow) for (let i = 0; i < 46; i++) s += `<circle cx="${(r() * 600).toFixed(0)}" cy="${(r() * 250).toFixed(0)}" r="${(1 + r() * 2.4).toFixed(1)}" fill="#fff" opacity=".9"/>`;
-  if (blossom) for (let i = 0; i < 40; i++) s += `<circle cx="${(r() * 600).toFixed(0)}" cy="${(r() * 250).toFixed(0)}" r="${(2 + r() * 4).toFixed(1)}" fill="#f29bb6" opacity=".85"/>`;
-  return s + `<text x="20" y="242" font-size="20" font-weight="900" fill="#fff" opacity=".9" style="paint-order:stroke;stroke:${c};stroke-width:5px">${esc(x.jp)}</text></svg>`;
+  return `<div class="${cls} ph-none" role="img" aria-label="${esc(x.n)}"><span class="phj">${esc(x.jp)}</span><span class="phn">${esc(x.n)}</span><small>${WK.live ? 'Loading photo…' : 'Photo loads when online'}</small></div>`;
 }
 const PGC = new Set(), PGE = new Set();
 function jumpToArea(pane, name, set) { set.delete(name); const d = pane.querySelector(`details[data-grp="${CSS.escape(name)}"]`); if (!d) return; d.open = true; setTimeout(() => d.scrollIntoView({behavior: 'smooth', block: 'start'}), 30); }
@@ -1709,7 +1699,7 @@ function renderPlace(id) {
   WK.loadPlace(id).then(d => {
     if (selDest !== id) return; const gal = $('#wgal'), wt = $('#wtext');
     if (!d) { if (wt) wt.innerHTML = ''; const wl = gal && gal.querySelector('.wload'); if (wl) wl.remove(); return; }
-    if (gal) { const wl = gal.querySelector('.wload'); if (wl) wl.remove(); gal.insertAdjacentHTML('beforeend', d.images.map(im => `<figure><a href="${esc(im.page)}" target="_blank" rel="noopener"><img src="${esc(im.src)}" alt="${esc(im.cap)}" loading="lazy" referrerpolicy="no-referrer"></a><figcaption>${esc(im.cap)}${im.by ? ' · ' + esc(im.by) : ''}</figcaption></figure>`).join(''));
+    if (gal) { const wl = gal.querySelector('.wload'); if (wl) wl.remove(); const mn = gal.querySelector('figure.main'); if (mn && mn.querySelector('.ph-none') && d.images.length) mn.remove(); gal.insertAdjacentHTML('beforeend', d.images.map(im => `<figure><a href="${esc(im.page)}" target="_blank" rel="noopener"><img src="${esc(im.src)}" alt="${esc(im.cap)}" loading="lazy" referrerpolicy="no-referrer"></a><figcaption>${esc(im.cap)}${im.by ? ' · ' + esc(im.by) : ''}</figcaption></figure>`).join(''));
       if (d.images.length) $('#wcredit').innerHTML += ` Photos: Wikimedia Commons (tap a photo for author & licence).`; }
     let t = '';
     if (d.about) t += sec('About ' + esc(d.about.title) + ' <small>Wikipedia</small>', d.about.text.split('\n').filter(Boolean).map(s => `<p>${esc(s)}</p>`).join('') + `<p class="fine"><a href="${esc(d.about.url)}" target="_blank" rel="noopener">Read the full article on Wikipedia</a></p>`, false);
