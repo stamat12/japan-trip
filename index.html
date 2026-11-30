@@ -45,6 +45,7 @@ body.nomap .layout{grid-template-columns:0 0 minmax(0,1fr)}body.nomap #mapwrap,b
 .dots.pink i.on{background:#d36a8f}.igs{font-size:13px;color:#a0466a;margin:0}.sec.igsec{background:light-dark(#fbf1f5,#2a1d24)}
 .agrp{border:1px solid var(--line);border-radius:16px;background:var(--bg2);margin-bottom:12px}.agrp>summary{list-style:none;display:flex;gap:10px;align-items:center;padding:12px 16px;cursor:pointer;min-height:50px}.agrp>summary::-webkit-details-marker{display:none}.agrp>summary b{font-size:18px}.agrp>summary small{color:var(--muted);flex:1}.agrp>summary .ic{color:var(--muted);transition:transform .15s}.agrp[open]>summary .ic{transform:rotate(180deg)}.agrp .grid{padding:0 12px 12px}
 .count{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.crit{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.cc{font-size:12px;background:var(--tonal);border-radius:999px;padding:2px 9px;color:var(--ink);white-space:nowrap}.cc b,.pmain .cc b,.vrowp .cc b{font-weight:700;display:inline}.cc.must{background:var(--accent2);color:var(--accent);font-weight:700;white-space:normal}.note .crit{margin-top:6px}
+.pen{border:0;background:var(--tonal);border-radius:9px;width:34px;height:34px;font-size:16px;cursor:pointer;vertical-align:middle;color:var(--ink)}.pen.sm{width:28px;height:28px;font-size:14px}.ren{margin-top:8px}.ren input{flex:1 1 220px}
 .lnk{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:4px;font-size:13.5px}
 .rhit{fill:none;stroke:transparent;stroke-width:16;vector-effect:non-scaling-stroke;cursor:pointer;pointer-events:stroke}.rl{pointer-events:none}
 .rr{fill:var(--accent);stroke:var(--accent);stroke-opacity:.5;stroke-width:1.2;vector-effect:non-scaling-stroke;pointer-events:none}.rlab{fill:var(--accent);font-weight:700;paint-order:stroke;stroke:var(--sea);stroke-width:3px;pointer-events:none}
@@ -1258,7 +1259,7 @@ function renderPlans() {
    <li><b>Explore</b>: all 42 places with details, ratings, photos links and filters. ☆ marks your must-sees.</li>
    <li><b>Vote</b> 👍/👎 on plans and ❤/👍/✕ on places. ${G.db ? 'Everyone with the link sees all plans (with author) and votes live.' : 'In this offline copy votes are saved on this device only – the online link shares them with the group.'}</li>
    <li><b>Passes</b> tells you if a rail pass is worth it for the selected plan.</li></ol></details>
-  <section class="card cur"><div class="curhd"><div><span class="eyebrow">Selected plan</span><h2>${esc(p.name)}</h2><small>by ${esc(authorOf(cur, p))}${p.meta && p.meta.t ? ' · ' + ago(p.meta.t) : ''}${!isMine(cur) ? ' · locked – edits create your own copy' : ''}</small></div>${planVoteUI(cur)}</div>
+  <section class="card cur"><div class="curhd"><div><span class="eyebrow">Selected plan</span><h2>${esc(p.name)}${isMine(cur) ? ` <button class="pen" id="bPen" aria-label="Rename plan" title="Rename">✎</button>` : ''}</h2><small>by ${esc(authorOf(cur, p))}${p.meta && p.meta.t ? ' · ' + ago(p.meta.t) : ''}${!isMine(cur) ? ' · locked – edits create your own copy' : ''}</small></div>${planVoteUI(cur)}</div>
    ${p.meta && p.meta.criteria ? `<div class="note"><b>Generated with</b>${critChips(p)}</div>` : p.meta && p.meta.note ? `<p class="note">${esc(p.meta.note)}</p>` : ''}
    <div class="route">${p.stays.map(([b, n]) => `<span class="rs"><b>${esc(short(b))}</b> ${n} ${n > 1 ? 'nights' : 'night'}</span>`).join('<span class="ra">→</span>')}</div>
    <div class="stats"><div><span>Single tickets</span>${money(ticket * PAX)}</div><div><span>${act.length ? 'With ' + esc(act.map(passShort).join(' + ')) : 'Best price'}</span>${money(best * PAX)}</div><div><span>Travel time</span><b>${Math.round(R.travel / 60)} h</b></div><div><span>Places</span><b>${R.visited.length}</b></div><div><span>Match</span><b>${pct(matchOf(R))}%</b></div></div>
@@ -1271,8 +1272,8 @@ function renderPlans() {
   const minC = Math.min(...rows.map(r => r.cost)), maxM = Math.max(...rows.map(r => r.m));
   h += `<section class="card"><div class="lhd"><h2>All plans <small>${rows.length}</small></h2><div class="seg">${[['all', 'All'], ['mine', 'Mine'], ['others', 'Others']].map(([v, n]) => `<button class="${PL.who === v ? 'on' : ''}" data-who="${v}">${n}</button>`).join('')}</div>
    ${Object.values(mine).some(p => p.meta && p.meta.criteria) ? '<button class="btn tonal sm" id="delGen">Delete my generated plans</button>' : ''}<label class="sortl">Sort <select id="plSort">${[['votes', 'Most votes'], ['cost', 'Cheapest'], ['match', 'Best match'], ['new', 'Newest']].map(([v, n]) => `<option value="${v}" ${PL.sort === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-   <div class="plist">${rows.map(r => `<article class="prow ${r.k === cur ? 'on' : ''}" data-open="${esc(r.k)}" tabindex="0"><div class="pmain"><b>${esc(r.pl.name)}</b><small>${esc(r.by)}${r.t ? ' · ' + ago(r.t) : ''}${r.warn ? ' · <span class="bad">needs fixing</span>' : ''}</small>
-     <div class="proute">${r.pl.stays.map(s => esc(short(s[0]))).join(' → ')}</div>${critChips(r.pl)}</div>
+   <div class="plist">${rows.map(r => `<article class="prow ${r.k === cur ? 'on' : ''}" data-open="${esc(r.k)}" tabindex="0"><div class="pmain"><b>${esc(r.pl.name)}${isMine(r.k) ? ` <button class="pen sm" data-ren="${esc(r.k)}" aria-label="Rename" title="Rename">✎</button>` : ''}</b><small>${esc(r.by)}${r.t ? ' · ' + ago(r.t) : ''}${r.warn ? ' · <span class="bad">needs fixing</span>' : ''}</small>
+     <div class="proute">${r.pl.stays.map(s => esc(short(s[0]))).join(' → ')}</div>${critChips(r.pl)}<div class="rbox"></div></div>
      <div class="pnum"><span class="${r.cost === minC ? 'best' : ''}"><b>${E(r.cost * PAX)}</b><small>transport</small></span><span><b>${Math.round(r.travel / 60)} h</b><small>travel</small></span><span class="${r.m === maxM ? 'best' : ''}"><b>${pct(r.m)}%</b><small>match</small></span><span><b>${r.n}</b><small>places</small></span></div>${planVoteUI(r.k)}</article>`).join('')}</div></section>`;
   $('#p-plans').innerHTML = h;
   $('.how').addEventListener('toggle', () => store.set('seenHow', true));
@@ -1282,12 +1283,36 @@ function renderPlans() {
   const dg = $('#delGen'); if (dg) dg.onclick = () => { const ids = Object.keys(mine).filter(k => mine[k].meta && mine[k].meta.criteria && ME() + '/' + k !== cur); dg.outerHTML = `<span class="inline">Delete ${ids.length} generated plan${ids.length === 1 ? '' : 's'}${isMine(cur) && mine[cur.split('/')[1]].meta.criteria ? ' (keeps the selected one)' : ''}? <button class="btn danger sm" id="dgOk">Delete</button></span>`; $('#dgOk').onclick = () => { ids.forEach(k => { markDel(k); delete mine[k]; }); saveMine(); evalCache.clear(); renderPlans(); toast(ids.length + ' plans deleted.'); }; };
   $$('[data-go]').forEach(b => b.onclick = () => { tab = b.dataset.go; render(); });
   $('#bDup').onclick = () => { const id = newId(); const np = clone(P()); np.name = (P().name + ' (copy)').slice(0, 48); np.meta = {by: ME(), t: Date.now(), from: cur}; mine[id] = np; cur = ME() + '/' + id; saveMine(); recompute(); render(); toast('Duplicated – it\'s your plan now.'); };
-  const ren = $('#bRen'); if (ren) ren.onclick = () => { $('#curBox').innerHTML = `<div class="inline"><input id="rn" value="${esc(P().name)}" maxlength="48" aria-label="Plan name"><button class="btn" id="rnOk">Save name</button></div>`; $('#rn').focus(); $('#rnOk').onclick = () => { const v = $('#rn').value.trim(); if (v) { mine[cur.split('/')[1]].name = v; saveMine(); render(); } }; };
+  const ren = $('#bRen'); if (ren) ren.onclick = () => renameUI($('#curBox'), cur); const pen = $('#bPen'); if (pen) pen.onclick = () => renameUI($('#curBox'), cur);
+  $$('[data-ren]').forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.ren; const box = b.closest('.prow').querySelector('.rbox'); renameUI(box, k); box.onclick = ev => ev.stopPropagation(); });
   const del = $('#bDel'); if (del) del.onclick = () => { $('#curBox').innerHTML = `<div class="inline">Delete "${esc(P().name)}" for everyone? <button class="btn danger" id="delOk">Delete</button><button class="btn tonal" id="delNo">Keep</button></div>`; $('#delOk').onclick = () => { markDel(cur.split('/')[1]); delete mine[cur.split('/')[1]]; cur = 'builtin/claude'; saveMine(); recompute(); render(); fitPlan(); }; $('#delNo').onclick = () => { $('#curBox').innerHTML = ''; }; };
   $('#bShare').onclick = share; const dl = $('#bDL'); if (dl) dl.onclick = downloadOffline;
   bindGen(); bindVotes($('#p-plans'));
 }
 // ---- generator ----
+const NICK = {tokyo: 'Tokyo Neon', yokohama: 'Harbour Lights', kamakura: 'the Great Buddha', kawagoe: 'Little Edo', nikko: 'Golden Shrines', hakone: 'Hakone Hot Springs', kawaguchiko: 'Fuji Views', atami: 'Seaside Onsen', kawazu: 'Early Cherry Blossoms', karuizawa: 'Forest Retreat', nagano: 'Zenkō-ji', snowmonkey: 'Snow Monkeys', matsumoto: 'Crow Castle', kiso: 'the Samurai Trail', takayama: 'Alpine Old Town', shirakawago: 'Snowy Thatched Villages', gokayama: 'Hidden Gasshō Village', okuhida: 'Alps Ropeway', kamikochi: 'Alpine Valley', gero: 'Gero Baths', kanazawa: 'Crab & Gold Leaf', nagoya: 'Golden Shachi', inuyama: 'River Castle', ise: 'Sacred Ise', hikone: 'Lakeside Castle', kyoto: 'Geisha Lanes', arashiyama: 'Bamboo Forest', fushimi: 'Thousand Red Gates', uji: 'Matcha Town', nara: 'Bowing Deer', osaka: 'Street-Food Osaka', usj: 'Mario Kart Day', kobe: 'Kobe Beef', arima: 'Golden Onsen', himeji: 'White Heron Castle', koyasan: 'Temple Mountain', shirahama: 'White Sand Onsen', kinosaki: 'Onsen Hopping', amanohashidate: 'Bridge to Heaven', okayama: 'Canal Town', naoshima: 'Art Islands', hiroshima: 'Floating Torii'};
+function funName(p, crit, variant = 0) {
+  const vis = [...new Set(Object.values(p.days).flat().concat(p.stays.map(s => s[0])))].filter(id => NICK[id] && id !== 'tokyo' && id !== 'osaka');
+  const must = (crit && crit.must || []).filter(id => NICK[id]);
+  const rank = vis.map(id => ({id, s: (must.includes(id) ? 20 : 0) + (D[id].ig || 0) * 1.2 + (D[id].fame || 0) + (D[id].feb || 0) * 0.5 + (hash(id + variant) % 100) / 60})).sort((x, y) => y.s - x.s).map(o => NICK[o.id]);
+  const [A, B, C] = [rank[0] || 'Fuji Views', rank[1] || 'Geisha Lanes', rank[2] || 'Tokyo Neon'];
+  const c = crit || W; const top = [['c', c.c], ['n', c.n], ['f', c.f], ['i', c.i || 0]].sort((x, y) => y[1] - x[1])[0][0];
+  const vals = [c.c, c.n, c.f, c.i == null ? 3 : c.i]; const flat = Math.max(...vals) === Math.min(...vals);
+  const theme = flat ? ['🗾', 'Japan', 'Best of Japan'] : {c: ['⛩️', 'Temple', 'Shrines & Samurai'], n: ['🏔️', 'Snow & Summits', 'Wild Japan'], f: ['🍜', 'Foodie', 'Ramen & Neon'], i: ['📸', 'Insta', 'Picture-Perfect Japan']}[top];
+  const adj = {relaxed: 'Slow', normal: 'Grand', packed: 'Whirlwind'}[(crit && crit.pace) || 'normal'];
+  const pats0 = [`${theme[0]} ${A} & ${B}`, `${theme[0]} ${adj} ${theme[1]} Tour`, `${theme[0]} From ${A} to ${B}`, `${theme[0]} ${A}, ${B} & ${C}`, `${theme[0]} ${theme[2]}: ${A}`, `${theme[0]} The ${adj} ${theme[1]} Loop`, `${theme[0]} ${A} Express`, `${theme[0]} Winter Japan: ${A} & ${B}`]; const pats = pats0.filter(s => s.length <= 48).concat(pats0.length ? [] : []); if (!pats.length) pats.push(`${theme[0]} ${A}`.slice(0, 48));
+  const taken = new Set(Object.values(allPlans()).map(x => x.name)); let start = (hash(JSON.stringify(p.stays) + variant) % pats.length);
+  for (let i = 0; i < pats.length; i++) { const n = pats[(start + i) % pats.length].slice(0, 48); if (!taken.has(n)) return n; }
+  let n = pats[start].slice(0, 44), k = 2; while (taken.has(n + ' ' + k)) k++; return n + ' ' + k;
+}
+function renameUI(box, key) {
+  const p = mine[key.split('/')[1]]; let v = 0;
+  box.innerHTML = `<div class="inline ren"><input id="rn" value="${esc(p.name)}" maxlength="48" aria-label="Plan name"><button class="btn tonal" id="rnDice" title="Suggest a name">🎲 Suggest</button><button class="btn" id="rnOk">Save</button><button class="btn tonal" id="rnNo">Cancel</button></div>`;
+  const inp = box.querySelector('#rn'); inp.focus(); inp.select();
+  box.querySelector('#rnDice').onclick = () => { v++; inp.value = funName(p, p.meta && p.meta.criteria, v + Date.now() % 97); inp.focus(); };
+  const save = () => { const val = inp.value.trim().slice(0, 48); if (!val) return; p.name = val; p.meta = p.meta || {}; p.meta.t = Date.now(); saveMine(); evalCache.clear(); render(); toast('Renamed to "' + val + '".'); };
+  box.querySelector('#rnOk').onclick = save; inp.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') render(); }; box.querySelector('#rnNo').onclick = () => render();
+}
 function critChips(p) {
   const c = p.meta && p.meta.criteria; if (!c) return '';
   const rt = (TEMPLATES.find(t => t.id === c.route) || {n: c.route === 'cur' ? 'Same cities as another plan' : ''}).n.split(':')[0];
@@ -1362,8 +1387,7 @@ function bindGen() {
       const made = [], missed = new Set();
       tpls.forEach(t => { const seen = {}; for (let v = 0; v < GEN.n; v++) { const np = planWithMust(t, W, {...opt, must, variant: v, seen});
         Object.values(np.days).flat().forEach(i => { seen[i] = (seen[i] || 0) + 1; }); (np.missed || []).forEach(m => missed.add(m)); delete np.missed;
-        const routeName = t.n.split(':')[0].replace('Cities of ', '').replace(/ – .*$/, '');
-        np.name = (routeName + (must.length ? ' + ' + must.slice(0, 2).map(short).join(', ') + (must.length > 2 ? ' +' + (must.length - 2) : '') : '') + (GEN.n > 1 ? ' · v' + (v + 1) : '')).slice(0, 48);
+        np.name = funName(np, {c: W.c, n: W.n, f: W.f, i: W.i, pace: GEN.pace, must}, v + made.length);
         np.meta = {by: ME(), t: Date.now() + made.length, criteria: {c: W.c, n: W.n, f: W.f, i: W.i, feb: !!W.feb, pace: GEN.pace, pref: GEN.pref, route: t.id, must: must.slice(0, 20), avoid: av.slice(0, 20), group: !!GEN.useGroup}, note: `Generated: ${GEN.pace} pace, ${GEN.pref} transport, culture ${W.c}/5, nature ${W.n}/5, food & fun ${W.f}/5, Instagram ${W.i}/5.${must.length ? ' Must-include: ' + must.map(short).join(', ') + '.' : ''}`};
         const id = newId() + made.length; mine[id] = np; made.push(ME() + '/' + id); } });
       cur = made[0]; passChoice = null; saveMine(); recompute(); PL.who = 'mine'; PL.sort = 'new'; render(); fitPlan();
