@@ -258,7 +258,7 @@ input[type=range]{accent-color:var(--accent);height:30px;width:100%}
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Object.keys(subs).forEach(c => pull(c).catch(() => {})); });
   const db = {
     collection: col => ({onSnapshot(cb, err) { (subs[col] = subs[col] || []).push(cb); pull(col).catch(e => err && err(e)); return () => {}; }}),
-    doc: path => ({async set(obj) { const [col, id] = path.split('/'); await api('jp_docs?on_conflict=col,id', {method: 'POST', headers: {Prefer: 'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify({col, id, data: obj, t: new Date().toISOString()})}); last[col] = null; pull(col).catch(() => {}); }})
+    doc: path => ({async get() { const [col, id] = path.split('/'); const rows = await api('jp_docs?select=data&col=eq.' + encodeURIComponent(col) + '&id=eq.' + encodeURIComponent(id)); return {exists: !!rows[0], data: () => rows[0] ? rows[0].data : null}; }, async set(obj) { const [col, id] = path.split('/'); await api('jp_docs?on_conflict=col,id', {method: 'POST', headers: {Prefer: 'resolution=merge-duplicates,return=minimal'}, body: JSON.stringify({col, id, data: obj, t: new Date().toISOString()})}); last[col] = null; pull(col).catch(() => {}); }})
   };
   function askName() {
     return new Promise(res => {
@@ -1638,8 +1638,15 @@ const G = {db: null, user: null, uid: null, assets: null, votes: {}, shared: [],
 const AI = {ok: false, fn: null}, DL = {ok: false, fn: null};
 function readOnlyNote(e) { if (e && e.code === 'invalid_argument') { G.canWrite = false; G.status = 'view'; toast('You can view but not vote – ask the owner to invite you as Editor.'); render(); } }
 let syncT = null, syncing = false;
+// before writing, take any newer version of my plans from the database (another tab/device, or a rename made there)
+async function mergeRemote() {
+  const ref = G.db.doc('plans/' + G.uid); if (!ref.get) return; let snap = null; try { snap = await ref.get(); } catch (e) { return; }
+  const d = snap && (typeof snap.data === 'function' ? snap.data() : snap.data); if (!d || !Array.isArray(d.list)) return; let ch = false;
+  d.list.forEach(it => { if (DELETED.has(it.id)) return; try { const pl = JSON.parse(it.json); if (!validPlan(pl)) return; pl.meta = {...(pl.meta || {}), by: G.uid, t: it.t}; if (!mine[it.id] || ((mine[it.id].meta || {}).t || 0) < it.t) { mine[it.id] = pl; ch = true; } } catch (e) {} });
+  if (ch) { store.set('mine', mine); evalCache.clear(); recompute(); render(); }
+}
 function syncMine() { if (!G.db || !G.canWrite) return; clearTimeout(syncT); syncT = setTimeout(async () => { if (syncing) return syncMine(); syncing = true;
-  try { const list = Object.entries(mine).sort((a, b) => ((b[1].meta || {}).t || 0) - ((a[1].meta || {}).t || 0)).slice(0, 30).map(([id, p]) => ({id, json: JSON.stringify(p), t: (p.meta || {}).t || Date.now()})); await G.db.doc('plans/' + G.uid).set({list, t: Date.now()}); } catch (e) { readOnlyNote(e); } syncing = false; }, 1200); }
+  try { await mergeRemote(); const list = Object.entries(mine).sort((a, b) => ((b[1].meta || {}).t || 0) - ((a[1].meta || {}).t || 0)).slice(0, 30).map(([id, p]) => ({id, json: JSON.stringify(p), t: (p.meta || {}).t || Date.now()})); await G.db.doc('plans/' + G.uid).set({list, t: Date.now()}); } catch (e) { readOnlyNote(e); } syncing = false; }, 1200); }
 async function initOnline() {
   if (!window.claude || !window.claude.use) { G.ready = true; render(); return; }
   G.status = 'connecting'; render();
